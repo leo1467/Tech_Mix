@@ -1,24 +1,18 @@
 CC=g++
-CCFlags=-std=c++17 -O3 -Wall -Wextra
+CCFlags=-std=c++17 -O3 -Wall -Wextra -I./src -pthread
 
 tmpDir=./tmp/
 binDir=./bin/
 srcDir=./src/
 
 target=main
-srcFiles:=$(wildcard $(srcDir)*.c $(srcDir)*.cc)
+srcFiles:=$(shell find $(srcDir) -name '*.cc' -o -name '*.c')
 objs:=$(patsubst $(srcDir)%, $(tmpDir)%, $(patsubst %.c, %.o, $(patsubst %.cc, %.o, $(srcFiles))))
 
 all: init $(tmpDir)$(target)
 
 init:
-	@if [ ! -d $(tmpDir) ]; then \
-		mkdir -p $(tmpDir); \
-	fi
-	
-	@if [ ! -d $(binDir) ]; then \
-		mkdir -p $(binDir); \
-	fi
+	@mkdir -p $(tmpDir) $(binDir)
 	@echo compile $(objs)
 	@echo build $(tmpDir)$(target)
 
@@ -28,20 +22,20 @@ $(tmpDir)$(target): $(objs)
 	@echo .
 
 $(tmpDir)%.o: $(srcDir)%.cc
+	@mkdir -p $(dir $@)
 	@echo "---- Compile $< ----"
 	$(CC) $(CCFlags) -o $@ -c $<
 	@echo .
 
 $(tmpDir)%.o: $(srcDir)%.c
+	@mkdir -p $(dir $@)
 	@echo "---- Compile $< ----"
 	$(CC) $(CCFlags) -o $@ -c $<
 	@echo .
 
 clean:
-	rm $(tmpDir)$(target) $(objs); \
-	rm $(binDir)$(target);
+	rm -rf $(tmpDir) $(binDir)
 
 install: all
-	@echo "--- install binaries ... $(target)"; \
-	cp -p $(tmpDir)$(target) $(binDir);
-
+	@echo "--- install binaries ... $(target)"
+	cp -p $(tmpDir)$(target) $(binDir)

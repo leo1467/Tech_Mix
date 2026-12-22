@@ -437,6 +437,10 @@ main
 .DS_Store
 *.rar
 *.json
-*.h
 *.swp
 tags
+
+# CMake / Makefile build outputs
+build/
+tmp/
+bin/

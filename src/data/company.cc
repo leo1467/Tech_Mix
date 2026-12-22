@@ -1,46 +1,30 @@
-#include <algorithm>
-#include <chrono>
+#include "data/company.h"
+
 #include <cmath>
-#include <condition_variable>
-#include <ctime>
-#include <exception>
-#include <filesystem> // C++17以上才有的library
-#include <fstream>
-#include <iomanip>
+#include <cstdlib>
 #include <iostream>
-#include <map>
-#include <mutex>
-#include <numeric>
-#include <string>
-#include <thread>
-#include <tuple>
-#include <vector>
 
-#include "functions.h"
-#include "company.h"
+#include "utils/functions.h"
 
-using namespace std;
-using namespace chrono;
-using namespace filesystem; // C++17以上才有的library
+namespace fs = std::filesystem;
 
-CompanyInfo::CompanyInfo(path pricePath, Info &info) : companyName_(pricePath.stem().string()), info_(&info)
+CompanyInfo::CompanyInfo(const fs::path &pricePath, Info &info)
+    : info_(&info), companyName_(pricePath.stem().string())
 {
     set_paths(paths_);
     store_date_price(pricePath);
-    // create_folder(paths_);
     find_table_start_row();
-    cout << companyName_ << endl;
+    std::cout << companyName_ << std::endl;
 }
 
 void CompanyInfo::set_paths(Path &paths)
-{ // 設定各種路徑
-    for (auto tech : info_->allTech_)
+{
+    for (const auto &tech : info_->allTech_)
     {
         paths.techOuputPaths_.emplace_back(info_->techFolder_ + tech + "/" + companyName_ + "/");
-
         paths.resultOutputPaths_.emplace_back(info_->rootFolder_ + "result_" + tech + "/");
 
-        string companyRootFolder = info_->rootFolder_ + "result_" + tech + "/" + companyName_ + "/";
+        std::string companyRootFolder = info_->rootFolder_ + "result_" + tech + "/" + companyName_ + "/";
         paths.companyRootPaths_.emplace_back(companyRootFolder);
 
         paths.trainFilePaths_.emplace_back(companyRootFolder + "train/");
@@ -67,10 +51,10 @@ void CompanyInfo::set_paths(Path &paths)
     }
 }
 
-void CompanyInfo::store_date_price(path priceFilePath)
-{ // 讀股價
-    vector<vector<string>> priceFile = read_data(priceFilePath);
-    totalDays_ = (int)priceFile.size() - 1;
+void CompanyInfo::store_date_price(const fs::path &priceFilePath)
+{
+    std::vector<std::vector<std::string>> priceFile = read_data(priceFilePath);
+    totalDays_ = static_cast<int>(priceFile.size()) - 1;
     date_.resize(totalDays_);
     price_.resize(totalDays_);
     for (int i = 1, j = 0; i <= totalDays_; i++)
@@ -82,7 +66,7 @@ void CompanyInfo::store_date_price(path priceFilePath)
         }
         else
         {
-            price_[i - 1] = stod(priceFile[i][4]);
+            price_[i - 1] = std::stod(priceFile[i][4]);
         }
         if (j == 0 && date_[i - 1].substr(0, 7) == info_->testStartYear_)
         {
@@ -100,43 +84,43 @@ void CompanyInfo::store_date_price(path priceFilePath)
 }
 
 void CompanyInfo::create_folder(Path &paths)
-{ // 用不到
+{
     if (!info_->mixedTech_)
     {
-        create_directories(paths.techOuputPaths_[info_->techIndex_]);
+        fs::create_directories(paths.techOuputPaths_[info_->techIndex_]);
     }
-    create_directories(paths.trainHoldFilePaths_[info_->techIndex_]);
-    create_directories(paths.testHoldFilePaths_[info_->techIndex_]);
-    create_directories(paths.trainTraditionHoldFilePaths_[info_->techIndex_]);
-    create_directories(paths.testTraditionHoldFilePaths_[info_->techIndex_]);
-    create_directories(paths.trainBestHold_[info_->techIndex_]);
-    create_directories(paths.testBestHold_[info_->techIndex_]);
-    create_directories(paths.trainTraditionBestHold_[info_->techIndex_]);
-    create_directories(paths.testTraditionBestHold_[info_->techIndex_]);
-    for (auto i : info_->slidingWindows_)
+    fs::create_directories(paths.trainHoldFilePaths_[info_->techIndex_]);
+    fs::create_directories(paths.testHoldFilePaths_[info_->techIndex_]);
+    fs::create_directories(paths.trainTraditionHoldFilePaths_[info_->techIndex_]);
+    fs::create_directories(paths.testTraditionHoldFilePaths_[info_->techIndex_]);
+    fs::create_directories(paths.trainBestHold_[info_->techIndex_]);
+    fs::create_directories(paths.testBestHold_[info_->techIndex_]);
+    fs::create_directories(paths.trainTraditionBestHold_[info_->techIndex_]);
+    fs::create_directories(paths.testTraditionBestHold_[info_->techIndex_]);
+    for (const auto &i : info_->slidingWindows_)
     {
-        create_directories(paths.trainFilePaths_[info_->techIndex_] + i);
-        create_directories(paths.testFilePaths_[info_->techIndex_] + i);
-        create_directories(paths.trainTraditionFilePaths_[info_->techIndex_] + i);
-        create_directories(paths.testTraditionFilePaths_[info_->techIndex_] + i);
+        fs::create_directories(paths.trainFilePaths_[info_->techIndex_] + i);
+        fs::create_directories(paths.testFilePaths_[info_->techIndex_] + i);
+        fs::create_directories(paths.trainTraditionFilePaths_[info_->techIndex_] + i);
+        fs::create_directories(paths.testTraditionFilePaths_[info_->techIndex_] + i);
     }
 }
 
 void CompanyInfo::find_table_start_row()
-{ // TechTable要從date和price的哪一個row開始
+{
     int longestTrainMonth = -1;
-    for (auto windowComponent : info_->slidingWindowPairs_)
+    for (const auto &windowComponent : info_->slidingWindowPairs_)
     {
         int trainMonth;
-        if (get<1>(windowComponent.second) == 'M')
+        if (std::get<1>(windowComponent.second) == 'M')
         {
-            trainMonth = get<2>(windowComponent.second);
+            trainMonth = std::get<2>(windowComponent.second);
         }
         else
         {
             trainMonth = 12;
         }
-        if (get<1>(windowComponent.second) == 'M' && trainMonth > longestTrainMonth)
+        if (std::get<1>(windowComponent.second) == 'M' && trainMonth > longestTrainMonth)
         {
             longestTrainMonth = trainMonth;
         }
@@ -145,7 +129,7 @@ void CompanyInfo::find_table_start_row()
     {
         longestTrainMonth = 12;
     }
-    for (int i = testStartRow_ - 1, monthCount = 0; i >= 0; i--)
+    for (int i = testStartRow_ - 1, monthCount = 0; i >= 1; i--)
     {
         if (date_[i].substr(5, 2) != date_[i - 1].substr(5, 2))
         {
@@ -159,41 +143,46 @@ void CompanyInfo::find_table_start_row()
     }
     if (tableStartRow_ == -1)
     {
-        cout << "can't find longestTrainRow_" << endl;
-        exit(1);
+        std::cout << "can't find longestTrainRow_" << std::endl;
+        std::exit(1);
     }
 }
 
 void CompanyInfo::store_tech_to_vector(int techIndex)
 {
-    cout << "calculating " << companyName_ << " " << info_->techType_ << endl;
-    vector<double> tmp;
+    if (techIndex < 0 || techIndex >= static_cast<int>(cal_tech_.size()))
+    {
+        std::cout << "invalid techIndex for output_tech_file: " << techIndex
+                  << " (mixed tech cannot generate a single tech file)" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "calculating " << companyName_ << " " << info_->techType_ << std::endl;
+    std::vector<double> tmp;
     techTable_.emplace_back(tmp);
-    (this->*cal_tech_[techIndex])(tmp); // or (*this.*cal_tech_[info_->techIndex_])(tmp);
-    // outside the class (company.*(company.cal_tech_[company.info_.techIndex_]))(tmp);
-    cout << "done calculating" << endl;
+    (this->*cal_tech_[techIndex])(tmp);
+    std::cout << "done calculating" << std::endl;
 }
 
-void CompanyInfo::cal_SMA(vector<double> &tmp)
-{ // 計算SMA
+void CompanyInfo::cal_SMA(std::vector<double> &tmp)
+{
     for (int period = 1; period < 257; period++)
     {
         for (int dateRow = period - 1; dateRow < totalDays_; dateRow++)
         {
-            double MARangePriceSum = 0;
+            double maRangePriceSum = 0;
             for (int i = dateRow, j = period; j > 0; i--, j--)
             {
-                MARangePriceSum += price_[i];
+                maRangePriceSum += price_[i];
             }
-            tmp.emplace_back(MARangePriceSum / period);
+            tmp.emplace_back(maRangePriceSum / period);
         }
         techTable_.emplace_back(tmp);
         tmp.clear();
     }
 }
 
-void CompanyInfo::cal_WMA(vector<double> &tmp)
-{ // 計算WMA
+void CompanyInfo::cal_WMA(std::vector<double> &tmp)
+{
     for (int period = 1; period < 257; period++)
     {
         for (int dateRow = period - 1; dateRow < totalDays_; dateRow++)
@@ -212,40 +201,40 @@ void CompanyInfo::cal_WMA(vector<double> &tmp)
     }
 }
 
-void CompanyInfo::cal_EMA(vector<double> &tmp)
-{ // 未完成，有bug
+void CompanyInfo::cal_EMA(std::vector<double> &tmp)
+{
     for (int period = 1; period < 257; period++)
     {
-        double alpha = 2.0 / (double(period) + 1.0);
-        double EMA = 0;
+        double alpha = 2.0 / (static_cast<double>(period) + 1.0);
+        double ema = 0;
         for (int dateRow = 0; dateRow < totalDays_; dateRow++)
         {
             if (dateRow == 0)
             {
-                EMA = price_[dateRow];
+                ema = price_[dateRow];
             }
             else
             {
-                EMA = price_[dateRow] * alpha + (1.0 - alpha) * tmp[dateRow - 1];
+                ema = price_[dateRow] * alpha + (1.0 - alpha) * tmp[dateRow - 1];
             }
-            tmp.emplace_back(EMA);
+            tmp.emplace_back(ema);
         }
         techTable_.emplace_back(tmp);
         tmp.clear();
     }
 }
 
-void CompanyInfo::cal_RSI(vector<double> &tmp)
-{ // 計算RSI
-    vector<double> priceGainLoss(totalDays_ - 1);
+void CompanyInfo::cal_RSI(std::vector<double> &tmp)
+{
+    std::vector<double> priceGainLoss(totalDays_ - 1);
     for (int priceDateRow = 1; priceDateRow < totalDays_; priceDateRow++)
     {
         priceGainLoss[priceDateRow - 1] = price_[priceDateRow] - price_[priceDateRow - 1];
     }
-    for (int RSIPeriod = 1; RSIPeriod < 257; RSIPeriod++)
+    for (int rsiPeriod = 1; rsiPeriod < 257; rsiPeriod++)
     {
-        double RSI, gain = 0, loss = 0, avgGain = 0, avgLoss = 0;
-        for (int row = 0; row < RSIPeriod; row++)
+        double rsi, gain = 0, loss = 0, avgGain = 0, avgLoss = 0;
+        for (int row = 0; row < rsiPeriod; row++)
         {
             if (priceGainLoss[row] >= 0)
             {
@@ -256,30 +245,32 @@ void CompanyInfo::cal_RSI(vector<double> &tmp)
                 loss += -priceGainLoss[row];
             }
         }
-        avgGain = gain / RSIPeriod;
-        avgLoss = loss / RSIPeriod;
-        RSI = 100.0 - (100.0 / (1 + (avgGain / avgLoss)));
-        tmp.emplace_back(RSI);
+        avgGain = gain / rsiPeriod;
+        avgLoss = loss / rsiPeriod;
+        rsi = 100.0 - (100.0 / (1 + (avgGain / avgLoss)));
+        tmp.emplace_back(rsi);
         double preAvgGain = avgGain, preAvgLoss = avgLoss;
-        for (int i = RSIPeriod; i < totalDays_ - 1; i++)
+        for (int i = rsiPeriod; i < totalDays_ - 1; i++)
         {
             if (priceGainLoss[i] >= 0)
             {
-                RSI = 100.0 - (100.0 / (1 + (((preAvgGain * (RSIPeriod - 1) + priceGainLoss[i]) / (preAvgLoss * (RSIPeriod - 1))))));
-                preAvgGain = (preAvgGain * (RSIPeriod - 1) + priceGainLoss[i]) / RSIPeriod;
-                preAvgLoss = (preAvgLoss * (RSIPeriod - 1)) / RSIPeriod;
+                rsi = 100.0 - (100.0 / (1 + (((preAvgGain * (rsiPeriod - 1) + priceGainLoss[i]) /
+                                              (preAvgLoss * (rsiPeriod - 1))))));
+                preAvgGain = (preAvgGain * (rsiPeriod - 1) + priceGainLoss[i]) / rsiPeriod;
+                preAvgLoss = (preAvgLoss * (rsiPeriod - 1)) / rsiPeriod;
             }
             else
             {
-                RSI = 100.0 - (100.0 / (1 + ((preAvgGain * (RSIPeriod - 1)) / (preAvgLoss * (RSIPeriod - 1) - priceGainLoss[i]))));
-                preAvgGain = (preAvgGain * (RSIPeriod - 1)) / RSIPeriod;
-                preAvgLoss = (preAvgLoss * (RSIPeriod - 1) - priceGainLoss[i]) / RSIPeriod;
+                rsi = 100.0 - (100.0 / (1 + ((preAvgGain * (rsiPeriod - 1)) /
+                                             (preAvgLoss * (rsiPeriod - 1) - priceGainLoss[i]))));
+                preAvgGain = (preAvgGain * (rsiPeriod - 1)) / rsiPeriod;
+                preAvgLoss = (preAvgLoss * (rsiPeriod - 1) - priceGainLoss[i]) / rsiPeriod;
             }
-            if (isnan(RSI))
+            if (std::isnan(rsi))
             {
-                RSI = 100;
+                rsi = 100;
             }
-            tmp.emplace_back(RSI);
+            tmp.emplace_back(rsi);
         }
         techTable_.emplace_back(tmp);
         tmp.clear();
@@ -287,19 +278,24 @@ void CompanyInfo::cal_RSI(vector<double> &tmp)
 }
 
 void CompanyInfo::output_tech_file(int techIndex)
-{ // 輸出技術指標資料
-    create_directories(paths_.techOuputPaths_[techIndex]);
+{
+    if (techIndex < 0 || techIndex >= static_cast<int>(cal_tech_.size()))
+    {
+        std::cout << "invalid techIndex for output_tech_file: " << techIndex << std::endl;
+        std::exit(1);
+    }
+    fs::create_directories(paths_.techOuputPaths_[techIndex]);
     store_tech_to_vector(techIndex);
-    cout << "saving " << info_->techType_ << " file" << endl;
+    std::cout << "saving " << info_->techType_ << " file" << std::endl;
     for (int techPeriod = 1; techPeriod < 257; techPeriod++)
     {
         if (techPeriod % 10 == 0)
         {
-            cout << ".";
+            std::cout << ".";
         }
-        ofstream out;
+        std::ofstream out;
         set_techFile_title(out, techPeriod, techIndex);
-        int techSize = (int)techTable_[techPeriod].size();
+        int techSize = static_cast<int>(techTable_[techPeriod].size());
         int dateRow = 0;
         switch (techIndex)
         {
@@ -308,45 +304,38 @@ void CompanyInfo::output_tech_file(int techIndex)
                 dateRow = techPeriod - 1;
                 break;
             case 2:
-            {
                 dateRow = 0;
                 break;
-            }
             case 3:
-            {
                 dateRow = techPeriod;
                 break;
-            }
             default:
-            {
-                cout << "output_tech exception" << endl;
-                exit(1);
-                break;
-            }
+                std::cout << "output_tech exception" << std::endl;
+                std::exit(1);
         }
         for (int i = 0; i < techSize; i++, dateRow++)
         {
-            out << date_[dateRow] << "," << set_precision(techTable_[techPeriod][i]) << endl;
+            out << date_[dateRow] << "," << set_precision(techTable_[techPeriod][i]) << std::endl;
         }
         out.close();
     }
-    cout << endl;
+    std::cout << std::endl;
     techTable_.clear();
 }
 
-void CompanyInfo::set_techFile_title(ofstream &out, int techPerid, int techIndex)
+void CompanyInfo::set_techFile_title(std::ofstream &out, int techPerid, int techIndex)
 {
-    string fileName = paths_.techOuputPaths_[techIndex] + companyName_ + "_" + info_->allTech_[techIndex];
+    std::string fileName = paths_.techOuputPaths_[techIndex] + companyName_ + "_" + info_->allTech_[techIndex];
     if (techPerid < 10)
     {
-        out.open(fileName + "_00" + to_string(techPerid) + ".csv");
+        out.open(fileName + "_00" + std::to_string(techPerid) + ".csv");
     }
     else if (techPerid >= 10 && techPerid < 100)
     {
-        out.open(fileName + "_0" + to_string(techPerid) + ".csv");
+        out.open(fileName + "_0" + std::to_string(techPerid) + ".csv");
     }
-    else if (techPerid >= 100)
+    else
     {
-        out.open(fileName + "_" + to_string(techPerid) + ".csv");
+        out.open(fileName + "_" + std::to_string(techPerid) + ".csv");
     }
 }
